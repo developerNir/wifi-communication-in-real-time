@@ -1,0 +1,640 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>DARK COMMUNICATION v3</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+:root{
+  --g:#00ff41;--gd:#00aa2a;--g2:rgba(0,255,65,0.07);
+  --bg:#000;--b2:rgba(0,5,0,0.96);
+  --bdr:rgba(0,255,65,0.22);
+  --red:#ff0040;--blue:#00aaff;--amber:#ffaa00;--purple:#cc44ff;
+}
+body{background:var(--bg);color:var(--g);font-family:'Share Tech Mono',monospace;height:100dvh;display:flex;flex-direction:column;overflow:hidden}
+canvas#matrix{position:fixed;top:0;left:0;width:100%;height:100%;opacity:.05;pointer-events:none;z-index:0}
+.scan{position:fixed;inset:0;background:repeating-linear-gradient(0deg,transparent,transparent 2px,rgba(0,255,65,.01) 2px,rgba(0,255,65,.01) 4px);pointer-events:none;z-index:1}
+
+/* JOIN */
+#join-screen{position:fixed;z-index:200;inset:0;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px}
+.logo{font-family:'Orbitron',monospace;font-size:clamp(14px,4.5vw,26px);font-weight:900;letter-spacing:4px;color:var(--g);text-shadow:0 0 20px var(--g);text-align:center;margin-bottom:4px;animation:flicker 5s infinite}
+.sub{font-size:9px;color:var(--gd);letter-spacing:3px;text-align:center;margin-bottom:22px}
+@keyframes flicker{0%,94%,100%{opacity:1}95%{opacity:.6}97%{opacity:.3}98%{opacity:.9}}
+.join-box{background:rgba(0,10,0,.95);border:1px solid var(--g);box-shadow:0 0 30px rgba(0,255,65,.1);padding:22px;width:100%;max-width:310px}
+.jlabel{display:block;font-size:9px;color:var(--gd);letter-spacing:2px;margin-bottom:5px}
+.jlabel::before{content:'// '}
+.join-box input,.join-box select{width:100%;background:var(--g2);border:1px solid var(--bdr);color:var(--g);font-family:'Share Tech Mono',monospace;font-size:13px;padding:9px 11px;outline:none;margin-bottom:12px;-webkit-appearance:none}
+.join-box input:focus,.join-box select:focus{border-color:var(--g)}
+.join-box select option{background:#000;color:var(--g)}
+.join-btn{width:100%;background:rgba(0,255,65,.1);border:1px solid var(--g);color:var(--g);font-family:'Orbitron',monospace;font-size:10px;letter-spacing:3px;padding:12px;cursor:pointer;transition:all .2s}
+.join-btn:hover{background:rgba(0,255,65,.2);box-shadow:0 0 15px rgba(0,255,65,.2)}
+
+/* APP */
+#app{display:none;flex-direction:column;height:100dvh;position:relative;z-index:10}
+.top-bar{background:var(--b2);border-bottom:1px solid var(--bdr);padding:7px 12px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.top-title{font-family:'Orbitron',monospace;font-size:9px;letter-spacing:3px;color:var(--g);text-shadow:0 0 8px var(--g)}
+.conn-st{font-size:9px;color:var(--gd);display:flex;align-items:center;gap:5px}
+.dot{width:6px;height:6px;border-radius:50%;background:var(--g);animation:pulse 2s infinite;flex-shrink:0}
+.dot.off{background:var(--red);animation:none}
+@keyframes pulse{50%{opacity:.3}}
+
+/* TABS */
+.tabs{display:flex;border-bottom:1px solid var(--bdr);flex-shrink:0;background:rgba(0,3,0,.9)}
+.tab{flex:1;padding:7px 2px;font-size:8px;letter-spacing:1px;color:var(--gd);cursor:pointer;text-align:center;border:none;background:none;font-family:'Share Tech Mono',monospace;transition:.15s;border-bottom:2px solid transparent;white-space:nowrap}
+.tab.active{color:var(--g);border-bottom-color:var(--g);background:var(--g2)}
+.tab:hover:not(.active){color:var(--g);background:rgba(0,255,65,.03)}
+
+/* PANELS */
+.panel{display:none;flex:1;overflow:hidden;flex-direction:column;min-height:0}
+.panel.active{display:flex}
+
+/* CHAT */
+.users-bar{background:rgba(0,3,0,.85);border-bottom:1px solid rgba(0,255,65,.1);padding:4px 12px;font-size:9px;color:var(--gd);letter-spacing:1px;flex-shrink:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.messages{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:var(--gd) transparent}
+.messages::-webkit-scrollbar{width:3px}
+.messages::-webkit-scrollbar-thumb{background:var(--gd)}
+.msg{font-size:12px;line-height:1.5;padding:7px 10px;border-left:2px solid transparent;animation:fadeIn .2s}
+@keyframes fadeIn{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+.msg-system{color:#004a12;border-left-color:#002508;font-size:10px;letter-spacing:1px}
+.msg-system::before{content:'[SYS] ';color:#003010}
+.msg-mine{color:#aaffaa;border-left-color:var(--g);background:rgba(0,255,65,.025)}
+.msg-other{color:#80ddff;border-left-color:var(--blue);background:rgba(0,170,255,.025)}
+.msg-file{border-left-color:var(--amber);background:rgba(255,170,0,.025)}
+.msg-hdr{font-size:9px;letter-spacing:1px;margin-bottom:3px;opacity:.65}
+.msg-mine .msg-hdr{color:var(--g)}.msg-other .msg-hdr{color:var(--blue)}.msg-file .msg-hdr{color:var(--amber)}
+.msg-txt{word-break:break-word}
+.file-card{margin-top:5px;border:1px solid rgba(255,170,0,.3);padding:7px 10px;display:flex;align-items:center;gap:8px}
+.file-icon{font-size:16px;flex-shrink:0}
+.file-info{flex:1;overflow:hidden}
+.file-name{font-size:11px;color:var(--amber);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-size{font-size:9px;color:var(--gd)}
+.dl-btn{background:rgba(255,170,0,.1);border:1px solid rgba(255,170,0,.4);color:var(--amber);font-family:'Share Tech Mono',monospace;font-size:9px;padding:4px 8px;cursor:pointer;transition:.15s;flex-shrink:0}
+.dl-btn:hover{background:rgba(255,170,0,.22)}
+.upload-prog{background:var(--b2);border-top:1px solid var(--bdr);padding:7px 12px;display:none;align-items:center;gap:10px;font-size:10px;flex-shrink:0}
+.prog-wrap{flex:1;height:4px;background:rgba(0,255,65,.1);border:1px solid var(--bdr)}
+.prog-bar{height:100%;background:var(--g);width:0%;transition:width .1s}
+.input-area{background:var(--b2);border-top:1px solid var(--bdr);display:flex;align-items:stretch;flex-shrink:0;padding:6px;gap:5px}
+.msg-input{flex:1;background:var(--g2);border:1px solid var(--bdr);color:var(--g);font-family:'Share Tech Mono',monospace;font-size:13px;padding:8px 10px;outline:none;resize:none;height:40px;line-height:1.4}
+.msg-input:focus{border-color:var(--g)}
+.msg-input::placeholder{color:rgba(0,255,65,.2)}
+.icon-btn{background:var(--g2);border:1px solid var(--bdr);color:var(--g);font-size:15px;width:40px;cursor:pointer;transition:.15s;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.icon-btn:hover{background:rgba(0,255,65,.16);border-color:var(--g)}
+.send-btn{background:rgba(0,255,65,.1);border:1px solid var(--g);color:var(--g);font-family:'Orbitron',monospace;font-size:8px;letter-spacing:2px;padding:0 12px;cursor:pointer;transition:.15s;white-space:nowrap}
+.send-btn:hover{background:rgba(0,255,65,.2)}
+#file-input{display:none}
+
+/* FILES PANEL */
+.scroll-panel{flex:1;overflow-y:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+.file-row{background:rgba(0,10,0,.8);border:1px solid rgba(255,170,0,.2);padding:9px 12px;display:flex;align-items:center;gap:10px;animation:fadeIn .2s}
+.file-row-icon{font-size:20px}
+.file-row-info{flex:1;overflow:hidden}
+.file-row-name{font-size:11px;color:var(--amber);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.file-row-meta{font-size:9px;color:var(--gd);margin-top:2px}
+.empty{color:var(--gd);font-size:10px;text-align:center;margin-top:40px;letter-spacing:2px}
+
+/* DEVICES PANEL */
+.device-card{background:rgba(0,10,0,.85);border:1px solid var(--bdr);padding:12px;animation:fadeIn .3s}
+.device-card.offline{border-color:rgba(255,0,64,.2);opacity:.55}
+.device-name{font-family:'Orbitron',monospace;font-size:11px;letter-spacing:2px;color:var(--g);margin-bottom:8px;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.badge{font-size:8px;letter-spacing:1px;padding:2px 6px;border:1px solid;flex-shrink:0}
+.badge-on{color:var(--g);border-color:var(--g)}.badge-off{color:var(--red);border-color:var(--red)}
+.badge-lock{color:var(--amber);border-color:var(--amber)}
+.dg{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.ds{background:rgba(0,255,65,.03);border:1px solid rgba(0,255,65,.08);padding:6px 9px}
+.ds-lbl{font-size:8px;color:var(--gd);letter-spacing:1px;margin-bottom:2px}
+.ds-val{font-size:11px;color:var(--g)}
+.bat-wrap{margin-top:6px;height:5px;background:rgba(0,255,65,.1);border:1px solid var(--bdr)}
+.bat-bar{height:100%;background:var(--g);transition:width .5s}
+.bat-bar.low{background:var(--red)}.bat-bar.mid{background:var(--amber)}
+
+/* ═══════════════════════════════════════════════════
+   CAMERA PANEL
+═══════════════════════════════════════════════════ */
+#panel-camera{background:#000}
+
+/* ── PHONE side (streamer) ── */
+#phone-cam-ui{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:12px;gap:10px;overflow-y:auto}
+.cam-title{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:3px;color:var(--purple);text-align:center;text-shadow:0 0 10px var(--purple)}
+.cam-subtitle{font-size:9px;color:var(--gd);text-align:center;letter-spacing:1px}
+
+#local-video{width:100%;max-width:340px;border:1px solid var(--purple);background:#000;aspect-ratio:4/3;object-fit:cover;display:block}
+.cam-status{font-size:10px;color:var(--gd);text-align:center;letter-spacing:1px;min-height:14px}
+.cam-status.live{color:var(--red);animation:pulse 1s infinite}
+
+.cam-controls{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;width:100%}
+.cam-btn{background:rgba(204,68,255,.1);border:1px solid var(--purple);color:var(--purple);font-family:'Orbitron',monospace;font-size:8px;letter-spacing:2px;padding:10px 14px;cursor:pointer;transition:all .2s;flex:1;min-width:80px;text-align:center}
+.cam-btn:hover{background:rgba(204,68,255,.22);box-shadow:0 0 10px rgba(204,68,255,.2)}
+.cam-btn:disabled{opacity:.35;cursor:not-allowed}
+.cam-btn.active{background:rgba(204,68,255,.25);box-shadow:0 0 12px rgba(204,68,255,.3)}
+.cam-btn.danger{border-color:var(--red);color:var(--red);background:rgba(255,0,64,.08)}
+.cam-btn.danger:hover{background:rgba(255,0,64,.2)}
+.cam-btn.green{border-color:var(--g);color:var(--g);background:rgba(0,255,65,.08)}
+.cam-btn.green:hover{background:rgba(0,255,65,.18)}
+
+.mic-bar-wrap{width:100%;max-width:340px;height:6px;background:rgba(204,68,255,.1);border:1px solid rgba(204,68,255,.2)}
+.mic-bar{height:100%;background:var(--purple);width:0%;transition:width .08s}
+.mic-label{font-size:9px;color:var(--gd);letter-spacing:1px}
+
+/* ── COMPUTER side (viewer) ── */
+#computer-cam-ui{flex:1;display:flex;flex-direction:column;overflow:hidden}
+.viewer-header{background:rgba(0,5,0,.95);border-bottom:1px solid var(--bdr);padding:8px 14px;display:flex;align-items:center;justify-content:space-between;flex-shrink:0}
+.viewer-title{font-family:'Orbitron',monospace;font-size:10px;letter-spacing:3px;color:var(--purple)}
+.stream-info{font-size:9px;color:var(--gd);letter-spacing:1px}
+.live-badge{color:var(--red);font-size:9px;letter-spacing:2px;animation:pulse 1s infinite;display:none}
+.live-badge.show{display:inline}
+
+#remote-video{width:100%;flex:1;background:#000;object-fit:contain;display:block;min-height:0}
+
+.viewer-controls{background:rgba(0,5,0,.95);border-top:1px solid var(--bdr);padding:8px 12px;display:flex;gap:8px;align-items:center;flex-shrink:0;flex-wrap:wrap}
+.v-btn{background:rgba(204,68,255,.08);border:1px solid rgba(204,68,255,.3);color:var(--purple);font-family:'Share Tech Mono',monospace;font-size:9px;letter-spacing:1px;padding:7px 12px;cursor:pointer;transition:.15s}
+.v-btn:hover{background:rgba(204,68,255,.2)}
+.v-stat{font-size:9px;color:var(--gd);letter-spacing:1px;flex:1}
+
+.no-stream{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--gd);font-size:11px;letter-spacing:2px;text-align:center;gap:12px;padding:20px}
+.no-stream-icon{font-size:40px;opacity:.4}
+</style>
+</head>
+<body>
+<canvas id="matrix"></canvas>
+<div class="scan"></div>
+
+<!-- JOIN SCREEN -->
+<div id="join-screen">
+  <div class="logo">DARK COMMUNICATION</div>
+  <div class="sub">// WIFI LOCAL CHANNEL v3 — CAM + MIC //</div>
+  <div class="join-box">
+    <label class="jlabel">YOUR NAME</label>
+    <input type="text" id="inp-name" placeholder="enter your name..." maxlength="20" autocomplete="off">
+    <label class="jlabel">DEVICE TYPE</label>
+    <select id="inp-device">
+      <option value="📱 Phone">📱 Phone</option>
+      <option value="💻 Computer">💻 Computer</option>
+      <option value="📟 Tablet">📟 Tablet</option>
+    </select>
+    <button class="join-btn" onclick="joinChat()">CONNECT TO CHANNEL</button>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app">
+  <div class="top-bar">
+    <div class="top-title">DARK COMM v3</div>
+    <div class="conn-st"><span class="dot" id="dot"></span><span id="status-txt">CONNECTING</span></div>
+  </div>
+
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('chat')" id="tab-chat">💬 CHAT</button>
+    <button class="tab" onclick="switchTab('files')" id="tab-files">📁 FILES</button>
+    <button class="tab" onclick="switchTab('devices')" id="tab-devices">📡 DEVICES</button>
+    <button class="tab" onclick="switchTab('camera')" id="tab-camera">📷 CAMERA</button>
+  </div>
+
+  <!-- CHAT TAB -->
+  <div class="panel active" id="panel-chat">
+    <div class="users-bar" id="users-bar">ONLINE: —</div>
+    <div class="messages" id="messages"></div>
+    <div class="upload-prog" id="upload-prog">
+      <span id="upload-lbl">UPLOADING...</span>
+      <div class="prog-wrap"><div class="prog-bar" id="prog-bar"></div></div>
+      <span id="upload-pct">0%</span>
+    </div>
+    <div class="input-area">
+      <button class="icon-btn" onclick="document.getElementById('file-input').click()" title="Send File">📎</button>
+      <input type="file" id="file-input" onchange="uploadFile(this)">
+      <textarea class="msg-input" id="msg-input" placeholder="type message... (Enter to send)" rows="1"></textarea>
+      <button class="send-btn" onclick="sendMessage()">SEND</button>
+    </div>
+  </div>
+
+  <!-- FILES TAB -->
+  <div class="panel" id="panel-files">
+    <div class="scroll-panel" id="files-list">
+      <div class="empty">// NO FILES YET //</div>
+    </div>
+  </div>
+
+  <!-- DEVICES TAB -->
+  <div class="panel" id="panel-devices">
+    <div class="scroll-panel" id="devices-list">
+      <div class="empty">// NO DEVICE DATA YET //</div>
+    </div>
+  </div>
+
+  <!-- CAMERA TAB -->
+  <div class="panel" id="panel-camera">
+
+    <!-- PHONE UI: streams camera/mic -->
+    <div id="phone-cam-ui" style="display:none">
+      <div class="cam-title">📷 CAMERA STREAM</div>
+      <div class="cam-subtitle">Your camera will be streamed to the computer</div>
+      <video id="local-video" autoplay muted playsinline></video>
+      <div class="cam-status" id="cam-status">READY</div>
+      <div class="cam-controls">
+        <button class="cam-btn green" id="btn-start-stream" onclick="startStreaming()">▶ START STREAM</button>
+        <button class="cam-btn danger" id="btn-stop-stream" onclick="stopStreaming()" disabled>■ STOP</button>
+      </div>
+      <div class="cam-controls">
+        <button class="cam-btn" id="btn-flip-cam" onclick="flipCamera()">🔄 FLIP CAM</button>
+        <button class="cam-btn" id="btn-toggle-mic" onclick="toggleMic()">🎙 MIC ON</button>
+      </div>
+      <div class="mic-label">MIC LEVEL</div>
+      <div class="mic-bar-wrap"><div class="mic-bar" id="mic-bar"></div></div>
+    </div>
+
+    <!-- COMPUTER UI: views stream -->
+    <div id="computer-cam-ui" style="display:none">
+      <div class="viewer-header">
+        <div class="viewer-title">📡 REMOTE CAMERA</div>
+        <div style="display:flex;align-items:center;gap:10px">
+          <span class="live-badge" id="live-badge">● LIVE</span>
+          <span class="stream-info" id="stream-info">WAITING FOR PHONE...</span>
+        </div>
+      </div>
+      <div id="no-stream-msg" class="no-stream">
+        <div class="no-stream-icon">📷</div>
+        <div>WAITING FOR PHONE TO START STREAMING</div>
+        <div style="font-size:9px;margin-top:6px">Open the Camera tab on your phone and press START STREAM</div>
+      </div>
+      <video id="remote-video" autoplay playsinline style="display:none"></video>
+      <div class="viewer-controls">
+        <span class="v-stat" id="v-stat">NO ACTIVE STREAM</span>
+        <button class="v-btn" onclick="toggleFullscreen()">⛶ FULLSCREEN</button>
+        <button class="v-btn" onclick="toggleMuteRemote()" id="btn-mute-remote">🔊 AUDIO ON</button>
+        <button class="v-btn" onclick="takeSnapshot()">📸 SNAPSHOT</button>
+      </div>
+    </div>
+
+    <!-- Neither selected yet -->
+    <div id="cam-select-ui" style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:20px;gap:14px">
+      <div style="font-family:'Orbitron',monospace;font-size:11px;letter-spacing:3px;color:var(--purple);text-align:center">SELECT YOUR ROLE</div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── MATRIX ──────────────────────────────────────────────────────────────────
+const mc=document.getElementById('matrix');
+const mctx=mc.getContext('2d');
+function rs(){mc.width=window.innerWidth;mc.height=window.innerHeight}rs();
+window.addEventListener('resize',rs);
+const mcols=Math.floor(window.innerWidth/16);
+const mdrops=Array(mcols).fill(1);
+const mchars='アイウエオ0123456789ABCDEF><[]{}|\\'.split('');
+setInterval(()=>{
+  mctx.fillStyle='rgba(0,0,0,0.05)';mctx.fillRect(0,0,mc.width,mc.height);
+  mctx.fillStyle='#00ff41';mctx.font='12px monospace';
+  mdrops.forEach((y,i)=>{
+    mctx.fillText(mchars[Math.floor(Math.random()*mchars.length)],i*16,y*16);
+    if(y*16>mc.height&&Math.random()>.975)mdrops[i]=0;mdrops[i]++;
+  });
+},70);
+
+// ── STATE ────────────────────────────────────────────────────────────────────
+let ws, myName, myDevice, myRole;
+let localStream=null, facingMode='environment';
+let micEnabled=true, isMicActive=false;
+let peerConnection=null, remoteAudioMuted=false;
+let micAnalyser=null, micAnimFrame=null;
+let isStreaming=false;
+
+const ICE_CONFIG={iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]};
+
+// ── DEVICE INFO ──────────────────────────────────────────────────────────────
+async function collectDeviceInfo(){
+  const info={
+    platform:navigator.platform||'?',userAgent:navigator.userAgent,
+    language:navigator.language,screenW:screen.width,screenH:screen.height,
+    colorDepth:screen.colorDepth,devicePixelRatio:window.devicePixelRatio||1,
+    cores:navigator.hardwareConcurrency||'?',
+    memory:navigator.deviceMemory?navigator.deviceMemory+'GB':'?',
+    touchScreen:('ontouchstart' in window)||navigator.maxTouchPoints>0,
+    online:true,model:getDeviceModel(),os:getOS(),locked:document.hidden
+  };
+  if(navigator.getBattery){
+    try{
+      const b=await navigator.getBattery();
+      info.battery=Math.round(b.level*100);info.charging=b.charging;
+      b.addEventListener('levelchange',()=>{info.battery=Math.round(b.level*100);sendDevUp(info);});
+      b.addEventListener('chargingchange',()=>{info.charging=b.charging;sendDevUp(info);});
+    }catch(e){}
+  }
+  document.addEventListener('visibilitychange',()=>{info.locked=document.hidden;sendDevUp(info);});
+  return info;
+}
+function getOS(){const u=navigator.userAgent;if(/Android/i.test(u))return'Android '+(/Android ([0-9.]+)/i.exec(u)||['','?'])[1];if(/iPhone|iPad/i.test(u))return'iOS '+(/OS ([0-9_]+)/i.exec(u)||['','?'])[1].replace(/_/g,'.');if(/Windows NT/i.test(u))return'Windows '+(/Windows NT ([0-9.]+)/i.exec(u)||['','?'])[1];if(/Mac OS X/i.test(u))return'macOS';if(/Linux/i.test(u))return'Linux';return'Unknown'}
+function getDeviceModel(){const u=navigator.userAgent;if(/SM-[A-Z0-9]+/i.test(u))return'Samsung '+(u.match(/SM-[A-Z0-9]+/i)||[''])[0];if(/iPhone/i.test(u))return'Apple iPhone';if(/iPad/i.test(u))return'Apple iPad';if(/Pixel [0-9]+/i.test(u))return(u.match(/Pixel [0-9a-z]+/i)||[''])[0];if(/Xiaomi|Redmi/i.test(u))return'Xiaomi';if(/OPPO/i.test(u))return'OPPO';if(/OnePlus/i.test(u))return'OnePlus';if(/Huawei/i.test(u))return'Huawei';if(/Windows/i.test(u))return'Windows PC';if(/Macintosh/i.test(u))return'Mac';return'Unknown'}
+function sendDevUp(info){if(ws&&ws.readyState===1)ws.send(JSON.stringify({type:'deviceUpdate',deviceInfo:info}));}
+
+// ── JOIN ─────────────────────────────────────────────────────────────────────
+async function joinChat(){
+  const name=document.getElementById('inp-name').value.trim();
+  if(!name){alert('Enter your name!');return;}
+  myName=name;
+  myDevice=document.getElementById('inp-device').value;
+  myRole=myDevice.includes('Phone')||myDevice.includes('Tablet')?'streamer':'viewer';
+  document.getElementById('join-screen').style.display='none';
+  document.getElementById('app').style.display='flex';
+  initCameraUI();
+  const di=await collectDeviceInfo();
+  connect(di);
+}
+
+function initCameraUI(){
+  document.getElementById('cam-select-ui').style.display='none';
+  if(myRole==='streamer'){
+    document.getElementById('phone-cam-ui').style.display='flex';
+    initLocalCamera();
+  } else {
+    document.getElementById('computer-cam-ui').style.display='flex';
+  }
+}
+
+// ── WEBSOCKET ─────────────────────────────────────────────────────────────────
+function connect(di){
+  const proto=location.protocol==='https:'?'wss':'ws';
+  ws=new WebSocket(`${proto}://${location.host}`);
+  ws.onopen=()=>{
+    setStatus(true);
+    ws.send(JSON.stringify({type:'join',name:myName,device:myDevice,role:myRole,deviceInfo:di}));
+  };
+  ws.onclose=()=>{setStatus(false);setTimeout(()=>connect(null),2000);};
+  ws.onerror=()=>setStatus(false);
+  ws.onmessage=e=>{
+    const d=JSON.parse(e.data);
+    if(d.type==='system')addSysMsg(d.text,d.time);
+    if(d.type==='message')addMsg(d);
+    if(d.type==='file')addFileMsg(d);
+    if(d.type==='users')document.getElementById('users-bar').textContent='ONLINE: '+d.users.join(' · ');
+    if(d.type==='deviceList')renderDevices(d.devices);
+    // WebRTC signaling
+    if(d.type==='webrtc-request')handleStreamRequest(d);
+    if(d.type==='webrtc-offer')handleOffer(d);
+    if(d.type==='webrtc-answer')handleAnswer(d);
+    if(d.type==='webrtc-ice')handleIce(d);
+    if(d.type==='webrtc-stop')handleRemoteStop();
+    if(d.type==='webrtc-start')handleRemoteStart(d);
+    if(d.type==='webrtc-camera-switch'){}
+  };
+}
+
+function setStatus(on){
+  document.getElementById('dot').className='dot'+(on?'':' off');
+  document.getElementById('status-txt').textContent=on?'CONNECTED':'RECONNECTING...';
+}
+
+function sigSend(data){if(ws&&ws.readyState===1)ws.send(JSON.stringify(data));}
+
+// ── TABS ──────────────────────────────────────────────────────────────────────
+function switchTab(n){
+  document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+  document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+  document.getElementById('tab-'+n).classList.add('active');
+  document.getElementById('panel-'+n).classList.add('active');
+}
+
+// ── CHAT ──────────────────────────────────────────────────────────────────────
+function addSysMsg(text,time){
+  const m=document.getElementById('messages');
+  const d=document.createElement('div');
+  d.className='msg msg-system';d.textContent=`${text}  ${time}`;
+  m.appendChild(d);m.scrollTop=m.scrollHeight;
+}
+function addMsg(data){
+  const m=document.getElementById('messages');
+  const mine=data.name===myName;
+  const d=document.createElement('div');
+  d.className='msg '+(mine?'msg-mine':'msg-other');
+  d.innerHTML=`<div class="msg-hdr">${esc(data.name)} · ${esc(data.device)} · ${data.time}</div><div class="msg-txt">${esc(data.text)}</div>`;
+  m.appendChild(d);m.scrollTop=m.scrollHeight;
+}
+function addFileMsg(data){
+  const m=document.getElementById('messages');
+  const d=document.createElement('div');d.className='msg msg-file';
+  d.innerHTML=`<div class="msg-hdr">${esc(data.name)} sent a file · ${data.time}</div><div class="file-card"><span class="file-icon">${fIcon(data.filename)}</span><div class="file-info"><div class="file-name">${esc(data.filename)}</div><div class="file-size">${fmtSize(data.size)}</div></div><button class="dl-btn" onclick="window.location.href='${data.url}'">⬇ SAVE</button></div>`;
+  m.appendChild(d);m.scrollTop=m.scrollHeight;
+  addToFiles(data);
+}
+function addToFiles(data){
+  const l=document.getElementById('files-list');
+  const no=l.querySelector('.empty');if(no)no.remove();
+  const r=document.createElement('div');r.className='file-row';
+  r.innerHTML=`<span class="file-row-icon">${fIcon(data.filename)}</span><div class="file-row-info"><div class="file-row-name">${esc(data.filename)}</div><div class="file-row-meta">FROM: ${esc(data.name)} · ${fmtSize(data.size)} · ${data.time}</div></div><button class="dl-btn" onclick="window.location.href='${data.url}'">⬇ SAVE</button>`;
+  l.insertBefore(r,l.firstChild);
+}
+function sendMessage(){
+  const i=document.getElementById('msg-input');
+  const t=i.value.trim();
+  if(!t||!ws||ws.readyState!==1)return;
+  ws.send(JSON.stringify({type:'message',text:t}));i.value='';i.focus();
+}
+function uploadFile(input){
+  const file=input.files[0];if(!file)return;
+  if(file.size>100*1024*1024){alert('Max 100MB');return;}
+  const prog=document.getElementById('upload-prog'),bar=document.getElementById('prog-bar'),pct=document.getElementById('upload-pct'),lbl=document.getElementById('upload-lbl');
+  lbl.textContent='UPLOADING: '+file.name.substring(0,18);prog.style.display='flex';bar.style.width='0%';pct.textContent='0%';
+  const fd=new FormData();fd.append('sender',myName);fd.append('file',file,file.name);
+  const xhr=new XMLHttpRequest();xhr.open('POST','/upload');
+  xhr.upload.onprogress=e=>{if(e.lengthComputable){const p=Math.round(e.loaded/e.total*100);bar.style.width=p+'%';pct.textContent=p+'%';}};
+  xhr.onload=()=>{prog.style.display='none';input.value='';};
+  xhr.onerror=()=>{prog.style.display='none';addSysMsg('UPLOAD ERROR','');};
+  xhr.send(fd);
+}
+
+// ── DEVICES ───────────────────────────────────────────────────────────────────
+function renderDevices(devices){
+  const l=document.getElementById('devices-list');l.innerHTML='';
+  if(!devices||!devices.length){l.innerHTML='<div class="empty">// NO DEVICE DATA YET //</div>';return;}
+  devices.forEach(d=>{
+    const bat=d.battery!=null?d.battery:null;
+    const bc=bat!==null?(bat<=20?'low':bat<=50?'mid':''):'';
+    const c=document.createElement('div');c.className='device-card'+(d.online===false?' offline':'');
+    c.innerHTML=`<div class="device-name">${esc(d.name||'?')}<span class="badge ${d.online===false?'badge-off':'badge-on'}">${d.online===false?'OFFLINE':'ONLINE'}</span>${d.locked?'<span class="badge badge-lock">🔒 LOCKED</span>':'<span class="badge badge-on">🔓 ACTIVE</span>'}</div><div class="dg"><div class="ds"><div class="ds-lbl">MODEL</div><div class="ds-val">${esc(d.model||'?')}</div></div><div class="ds"><div class="ds-lbl">OS</div><div class="ds-val">${esc(d.os||'?')}</div></div><div class="ds"><div class="ds-lbl">SCREEN</div><div class="ds-val">${d.screenW||'?'}×${d.screenH||'?'}</div></div><div class="ds"><div class="ds-lbl">LANGUAGE</div><div class="ds-val">${esc(d.language||'?')}</div></div><div class="ds"><div class="ds-lbl">CORES</div><div class="ds-val">${d.cores||'?'}</div></div><div class="ds"><div class="ds-lbl">RAM</div><div class="ds-val">${d.memory||'?'}</div></div><div class="ds"><div class="ds-lbl">TOUCH</div><div class="ds-val">${d.touchScreen?'YES':'NO'}</div></div><div class="ds"><div class="ds-lbl">LAST SEEN</div><div class="ds-val">${d.lastSeen||'?'}</div></div></div>${bat!==null?`<div style="margin-top:6px"><div class="ds-lbl" style="margin-bottom:3px">BATTERY ${bat}% ${d.charging?'⚡ CHARGING':''}</div><div class="bat-wrap"><div class="bat-bar ${bc}" style="width:${bat}%"></div></div></div>`:''}`;
+    l.appendChild(c);
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// CAMERA — PHONE (STREAMER) SIDE
+// ═══════════════════════════════════════════════════
+
+async function initLocalCamera(){
+  try{
+    localStream=await navigator.mediaDevices.getUserMedia({video:{facingMode,width:{ideal:1280},height:{ideal:720}},audio:true});
+    document.getElementById('local-video').srcObject=localStream;
+    document.getElementById('cam-status').textContent='CAMERA READY — PRESS START TO STREAM';
+    initMicMeter();
+  }catch(e){
+    document.getElementById('cam-status').textContent='CAM ERROR: '+e.message;
+  }
+}
+
+function initMicMeter(){
+  try{
+    const ctx=new AudioContext();
+    const src=ctx.createMediaStreamSource(localStream);
+    micAnalyser=ctx.createAnalyser();micAnalyser.fftSize=256;
+    src.connect(micAnalyser);
+    const data=new Uint8Array(micAnalyser.frequencyBinCount);
+    function draw(){
+      micAnimFrame=requestAnimationFrame(draw);
+      micAnalyser.getByteFrequencyData(data);
+      const avg=data.reduce((a,b)=>a+b,0)/data.length;
+      document.getElementById('mic-bar').style.width=Math.min(100,avg*2)+'%';
+    }
+    draw();
+  }catch(e){}
+}
+
+async function startStreaming(){
+  if(!localStream)await initLocalCamera();
+  isStreaming=true;
+  document.getElementById('btn-start-stream').disabled=true;
+  document.getElementById('btn-stop-stream').disabled=false;
+  document.getElementById('cam-status').textContent='STREAMING LIVE ●';
+  document.getElementById('cam-status').className='cam-status live';
+  // Tell computer we are starting
+  sigSend({type:'webrtc-start',streamerName:myName});
+  // Create peer connection and make offer
+  await createPeerConnection();
+  const offer=await peerConnection.createOffer();
+  await peerConnection.setLocalDescription(offer);
+  sigSend({type:'webrtc-offer',sdp:peerConnection.localDescription});
+}
+
+function stopStreaming(){
+  isStreaming=false;
+  if(peerConnection){peerConnection.close();peerConnection=null;}
+  document.getElementById('btn-start-stream').disabled=false;
+  document.getElementById('btn-stop-stream').disabled=true;
+  document.getElementById('cam-status').textContent='STREAM STOPPED';
+  document.getElementById('cam-status').className='cam-status';
+  sigSend({type:'webrtc-stop'});
+}
+
+async function flipCamera(){
+  facingMode=facingMode==='environment'?'user':'environment';
+  if(localStream){localStream.getTracks().forEach(t=>t.stop());}
+  await initLocalCamera();
+  if(isStreaming){
+    // Replace track in peer connection
+    if(peerConnection){
+      const vTrack=localStream.getVideoTracks()[0];
+      const sender=peerConnection.getSenders().find(s=>s.track&&s.track.kind==='video');
+      if(sender&&vTrack)sender.replaceTrack(vTrack);
+    }
+  }
+  document.getElementById('btn-flip-cam').textContent=facingMode==='environment'?'🔄 FLIP CAM':'🔄 BACK CAM';
+  sigSend({type:'webrtc-camera-switch',facing:facingMode});
+}
+
+function toggleMic(){
+  if(!localStream)return;
+  micEnabled=!micEnabled;
+  localStream.getAudioTracks().forEach(t=>t.enabled=micEnabled);
+  document.getElementById('btn-toggle-mic').textContent=micEnabled?'🎙 MIC ON':'🔇 MIC OFF';
+  document.getElementById('btn-toggle-mic').className=micEnabled?'cam-btn':'cam-btn danger';
+}
+
+async function createPeerConnection(){
+  if(peerConnection){peerConnection.close();}
+  peerConnection=new RTCPeerConnection(ICE_CONFIG);
+  localStream.getTracks().forEach(t=>peerConnection.addTrack(t,localStream));
+  peerConnection.onicecandidate=e=>{
+    if(e.candidate)sigSend({type:'webrtc-ice',candidate:e.candidate});
+  };
+}
+
+// ═══════════════════════════════════════════════════
+// CAMERA — COMPUTER (VIEWER) SIDE
+// ═══════════════════════════════════════════════════
+
+async function handleStreamRequest(d){/* streamer requested viewer is ready */}
+
+async function handleRemoteStart(d){
+  document.getElementById('stream-info').textContent='FROM: '+(d.from||'PHONE');
+  document.getElementById('live-badge').classList.add('show');
+  document.getElementById('v-stat').textContent='STREAM FROM: '+(d.from||'?');
+  // Create receiver peer connection
+  if(peerConnection){peerConnection.close();}
+  peerConnection=new RTCPeerConnection(ICE_CONFIG);
+  peerConnection.onicecandidate=e=>{
+    if(e.candidate)sigSend({type:'webrtc-ice',candidate:e.candidate});
+  };
+  peerConnection.ontrack=e=>{
+    const vid=document.getElementById('remote-video');
+    vid.srcObject=e.streams[0];
+    vid.style.display='block';
+    document.getElementById('no-stream-msg').style.display='none';
+  };
+}
+
+async function handleOffer(d){
+  if(myRole!=='viewer')return;
+  if(!peerConnection){await handleRemoteStart(d);}
+  await peerConnection.setRemoteDescription(new RTCSessionDescription(d.sdp));
+  const answer=await peerConnection.createAnswer();
+  await peerConnection.setLocalDescription(answer);
+  sigSend({type:'webrtc-answer',sdp:peerConnection.localDescription});
+}
+
+async function handleAnswer(d){
+  if(myRole!=='streamer'||!peerConnection)return;
+  await peerConnection.setRemoteDescription(new RTCSessionDescription(d.sdp));
+}
+
+async function handleIce(d){
+  if(!peerConnection||!d.candidate)return;
+  try{await peerConnection.addIceCandidate(new RTCIceCandidate(d.candidate));}catch(e){}
+}
+
+function handleRemoteStop(){
+  const vid=document.getElementById('remote-video');
+  vid.srcObject=null;vid.style.display='none';
+  document.getElementById('no-stream-msg').style.display='flex';
+  document.getElementById('live-badge').classList.remove('show');
+  document.getElementById('stream-info').textContent='WAITING FOR PHONE...';
+  document.getElementById('v-stat').textContent='NO ACTIVE STREAM';
+  if(peerConnection){peerConnection.close();peerConnection=null;}
+}
+
+function toggleFullscreen(){
+  const vid=document.getElementById('remote-video');
+  if(!vid.srcObject)return;
+  if(vid.requestFullscreen)vid.requestFullscreen();
+  else if(vid.webkitRequestFullscreen)vid.webkitRequestFullscreen();
+}
+
+function toggleMuteRemote(){
+  const vid=document.getElementById('remote-video');
+  remoteAudioMuted=!remoteAudioMuted;
+  vid.muted=remoteAudioMuted;
+  document.getElementById('btn-mute-remote').textContent=remoteAudioMuted?'🔇 AUDIO OFF':'🔊 AUDIO ON';
+}
+
+function takeSnapshot(){
+  const vid=document.getElementById('remote-video');
+  if(!vid.srcObject)return;
+  const c=document.createElement('canvas');
+  c.width=vid.videoWidth;c.height=vid.videoHeight;
+  c.getContext('2d').drawImage(vid,0,0);
+  const a=document.createElement('a');
+  a.href=c.toDataURL('image/png');
+  a.download='snapshot_'+Date.now()+'.png';
+  a.click();
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+function esc(t){return String(t).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function fmtSize(b){if(b<1024)return b+' B';if(b<1048576)return(b/1024).toFixed(1)+' KB';return(b/1048576).toFixed(1)+' MB'}
+function fIcon(n){const e=(n||'').split('.').pop().toLowerCase();const m={jpg:'🖼',jpeg:'🖼',png:'🖼',gif:'🖼',webp:'🖼',mp4:'🎬',mov:'🎬',mp3:'🎵',wav:'🎵',pdf:'📄',doc:'📝',docx:'📝',xls:'📊',xlsx:'📊',zip:'📦',rar:'📦',js:'💻',py:'💻',html:'💻',txt:'📃',md:'📃'};return m[e]||'📁'}
+
+// ── KEYBOARD ──────────────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('msg-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();sendMessage();}});
+  document.getElementById('inp-name').addEventListener('keydown',e=>{if(e.key==='Enter')joinChat();});
+});
+</script>
+</body>
+</html>

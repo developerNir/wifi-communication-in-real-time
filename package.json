@@ -1,0 +1,12 @@
+{
+  "name": "dark-communication-v2",
+  "version": "2.0.0",
+  "description": "WiFi Chat with File Sharing + Device Monitor",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  }
+}
